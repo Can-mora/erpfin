@@ -1,0 +1,48 @@
+@startuml 04-attest-sequence
+!include style.iuml
+' design.md 2.4: What happens when the buyer attests an invoice.
+' This is the step that books the cost. Approving a payment follows the same pattern.
+' Labels use the real function names, parameter names and SQL statements.
+' Amounts are in öre: 10,000 SEK = 1000000.
+title Attest invoice in one transaction
+
+actor Buyer
+participant CLI
+participant Purchasing
+participant Ledger
+participant "Audit log" as AuditLog
+database "SQLite" as DB
+
+Buyer -> CLI : python -m erpfin ~--user buyer po attest 1
+CLI -> Purchasing : attest(conn, user="buyer", po_id=1)
+Purchasing -> Purchasing : auth.require(conn, user, "po.attest")
+Purchasing -> DB : BEGIN
+Purchasing -> DB : SELECT * FROM purchase_orders WHERE id = 1
+alt order missing, status != "invoiced",\nor user != created_by
+  Purchasing -> DB : ROLLBACK
+  Purchasing --> CLI : raise PurchasingError(message)
+  CLI --> Buyer : print message, exit code 1
+else valid
+  Purchasing -> Ledger : post_entry(conn, user, date=invoice_date,\ndescription, lines, source_id=1)
+  note right of Ledger
+    lines = [("6110", debit=1000000, credit=0),
+             ("2440", debit=0, credit=1000000)]
+  end note
+  Ledger -> Ledger : validate_lines(conn, lines)
+  Ledger -> DB : INSERT INTO journal_entries ...\nINSERT INTO journal_lines ... (2 rows)
+  Ledger -> AuditLog : record(conn, user, action="entry.create",\nentity_id=entry_id, detail)
+  AuditLog -> DB : INSERT INTO audit_log ...
+  Ledger --> Purchasing : return entry_id
+  Purchasing -> DB : UPDATE purchase_orders\nSET status = "attested", invoice_entry_id = entry_id\nWHERE id = 1
+  Purchasing -> AuditLog : record(conn, user, action="po.attest",\nentity_id=1, detail)
+  AuditLog -> DB : INSERT INTO audit_log ...
+  Purchasing -> DB : COMMIT
+  Purchasing --> CLI : return entry_id
+  CLI --> Buyer : print the posted entry
+end
+
+note over Purchasing, DB
+  Any failure triggers ROLLBACK. The database never ends up with
+  an attested order without its entry, or an entry without its audit record.
+end note
+@enduml

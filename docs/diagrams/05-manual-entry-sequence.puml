@@ -1,0 +1,42 @@
+@startuml 05-manual-entry-sequence
+!include style.iuml
+' design.md 2.3: Validation rules for manual entries.
+' Checks run from top to bottom; the first failure is reported and nothing is saved.
+' Labels use the real function names, parameter names and SQL statements.
+title Post manual entry
+
+actor Accountant
+participant CLI
+participant Ledger
+database "SQLite" as DB
+
+Accountant -> CLI : python -m erpfin ~--user accountant entry add\n~--date 2025-01-02 ~--desc "Owner deposit"\n~--debit 1930=50000 ~--credit 2010=50000
+CLI -> Ledger : add_manual_entry(conn, user="accountant",\ndate="2025-01-02", description="Owner deposit", lines)
+note right of Ledger
+  lines = [("1930", debit=5000000, credit=0),
+           ("2010", debit=0, credit=5000000)]
+  amounts in öre
+end note
+
+alt user is not an accountant
+  Ledger --> CLI : raise PermissionDenied
+else date is not YYYY-MM-DD, or description is empty
+  Ledger --> CLI : raise LedgerError("invalid date or missing description")
+else fewer than 2 lines
+  Ledger --> CLI : raise LedgerError("too few lines")
+else a line uses an unknown account
+  Ledger --> CLI : raise LedgerError("unknown account")
+else a line has both or neither side,\namount <= 0, or more than 2 decimals
+  Ledger --> CLI : raise LedgerError("invalid line")
+else sum(debit) != sum(credit)
+  Ledger --> CLI : raise LedgerError("unbalanced", shows both totals)
+else all checks pass
+  Ledger -> DB : BEGIN
+  Ledger -> DB : INSERT INTO journal_entries ...\nINSERT INTO journal_lines ...
+  Ledger -> DB : INSERT INTO audit_log ...
+  Ledger -> DB : COMMIT
+  Ledger --> CLI : return entry_id
+end
+
+CLI --> Accountant : print the entry, or the error message with exit code 1
+@enduml

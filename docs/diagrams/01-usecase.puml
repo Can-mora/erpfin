@@ -1,0 +1,35 @@
+@startuml 01-usecase
+!include style.iuml
+' design.md 2.1: The main tasks of each role.
+' Read-only rights and all permissions are in 02-permissions.puml.
+' Cream boxes are roles, white boxes are tasks.
+title Main tasks of each role
+left to right direction
+hide stereotype
+
+rectangle Buyer
+rectangle Accountant
+rectangle "Head of Finance" as FinanceHead
+rectangle Auditor
+
+frame "erpfin" {
+  rectangle "Create purchase order" as CreatePO <<task>>
+  rectangle "Attest invoice\n(own orders only)" as AttestInvoice <<task>>
+  rectangle "Register supplier invoice" as RegisterInvoice <<task>>
+  rectangle "Propose payment" as ProposePayment <<task>>
+  rectangle "Post manual entry" as PostEntry <<task>>
+  rectangle "Approve payment" as ApprovePayment <<task>>
+  rectangle "View audit log" as ViewAuditLog <<task>>
+}
+
+Buyer --> CreatePO
+Buyer --> AttestInvoice
+
+Accountant --> RegisterInvoice
+Accountant --> ProposePayment
+Accountant --> PostEntry
+
+FinanceHead --> ApprovePayment
+
+Auditor --> ViewAuditLog
+@enduml

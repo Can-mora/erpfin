@@ -1,0 +1,77 @@
+@startuml 06-er
+!include style.iuml
+' design.md: Data model (tables named in sections 2.2-2.6)
+title Data model
+hide circle
+skinparam linetype ortho
+
+entity "users" as users {
+  * name : TEXT <<PK>>
+  --
+  * role : TEXT  {buyer | accountant | finance_head | auditor}
+}
+
+entity "accounts" as accounts {
+  * code : TEXT <<PK>>  4-digit BAS code
+  --
+  * name : TEXT
+  * type : TEXT  {asset | liability | equity | revenue | expense}
+}
+
+entity "journal_entries" as entries {
+  * id : INTEGER <<PK>>  entry number
+  --
+  * entry_date : TEXT  YYYY-MM-DD
+  * description : TEXT
+  * source_type : TEXT  {manual | purchase_order}
+  source_id : INTEGER  purchase order id
+  * created_by : TEXT <<FK>>
+  * created_at : TEXT  UTC timestamp
+}
+
+entity "journal_lines" as lines {
+  * id : INTEGER <<PK>>
+  --
+  * entry_id : INTEGER <<FK>>
+  * account_code : TEXT <<FK>>
+  * debit : INTEGER  öre, >= 0
+  * credit : INTEGER  öre, >= 0
+}
+
+entity "purchase_orders" as po {
+  * id : INTEGER <<PK>>
+  --
+  * supplier : TEXT
+  * description : TEXT
+  * amount : INTEGER  öre, > 0
+  * account_code : TEXT <<FK>>
+  * status : TEXT  {ordered | invoiced | attested |\n    payment_proposed | paid}
+  * order_date : TEXT
+  invoice_no : TEXT
+  invoice_date : TEXT
+  invoice_entry_id : INTEGER <<FK>>  posted at attest
+  payment_date : TEXT
+  payment_entry_id : INTEGER <<FK>>  posted at approve
+  * created_by : TEXT <<FK>>
+  * created_at : TEXT
+}
+
+entity "audit_log" as audit {
+  * id : INTEGER <<PK>>
+  --
+  * ts : TEXT  UTC timestamp
+  * user : TEXT
+  * action : TEXT  e.g. entry.create
+  * entity : TEXT  e.g. journal_entry
+  entity_id : INTEGER
+  * detail : TEXT  JSON snapshot
+}
+
+entries ||--|{ lines : "has 2..n"
+accounts ||--o{ lines : "referenced by"
+accounts ||--o{ po : "booked to"
+po |o--o| entries : "invoice_entry_id"
+po |o--o| entries : "payment_entry_id"
+users ||--o{ entries : "created_by"
+users ||--o{ po : "created_by"
+@enduml

@@ -1,0 +1,22 @@
+@startuml 03-p2p-sequence
+!include style.iuml
+' design.md 2.4: Procure-to-Pay, hand-offs between the four roles.
+' Bookings in [brackets] are posted automatically by the system.
+' How the software checks input and stores data is shown in 04-attest-sequence.puml.
+title Procure-to-Pay
+
+participant Buyer
+participant Accountant
+participant "Head of Finance" as FinanceHead
+participant Auditor
+
+Buyer -> Accountant : Purchase order\n(supplier, description, amount, account)
+Accountant -> Buyer : Supplier invoice to check
+group #FFE4C4 Detailed in 04-attest-sequence
+  Buyer -> Accountant : Attest\n[Dr expense / Cr 2440 Accounts payable]
+end
+Accountant -> FinanceHead : Payment proposal
+FinanceHead -> FinanceHead : Approve and pay\n[Dr 2440 Accounts payable / Cr 1930 Bank]
+
+Auditor -> Auditor : Review audit log and reports
+@enduml

@@ -56,7 +56,7 @@ Created by `erpfin init` in table `accounts` (code, name, type). Fixed list, Swe
 
 `ledger.py` is the **only** code that writes tables `journal_entries` (header) and `journal_lines` (lines). Both manual entries and the purchase workflow go through `ledger.post_entry()`.
 
-An entry is rejected unless (diagram `05-manual-entry-activity.puml`):
+An entry is rejected unless (diagram `05-manual-entry-sequence.puml`):
 
 1. Date is `YYYY-MM-DD`, description is not empty.
 2. It has at least 2 lines.
@@ -72,7 +72,7 @@ erpfin --user accountant entries
 
 ### 2.4 Purchase-to-Pay
 
-`purchasing.py`, table `purchase_orders`. Diagrams `03-p2p-flow.puml`, `04-attest-sequence.puml`.
+`purchasing.py`, table `purchase_orders`. Diagrams `03-p2p-sequence.puml`, `04-attest-sequence.puml`.
 
 State machine; any other transition is rejected:
 

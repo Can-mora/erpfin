@@ -1,0 +1,58 @@
+' Shared style for all erpfin diagrams. Include with: !include style.iuml
+' Cream fill, crimson lines, black group frames.
+
+skinparam ArrowColor #A51D4A
+skinparam BorderColor #A51D4A
+
+skinparam participant {
+  BackgroundColor #FFFDD0
+  BorderColor #A51D4A
+}
+skinparam sequence {
+  ArrowColor #A51D4A
+  LifeLineBorderColor #A51D4A
+  LifeLineBackgroundColor #FFFDD0
+  GroupBorderColor #000000
+  GroupBackgroundColor #FFFFFF
+  GroupHeaderFontColor #000000
+  DividerBorderColor #A51D4A
+  DividerBackgroundColor #FFFDD0
+}
+skinparam actor {
+  BackgroundColor #FFFDD0
+  BorderColor #A51D4A
+}
+skinparam database {
+  BackgroundColor #FFFDD0
+  BorderColor #A51D4A
+}
+skinparam usecase {
+  BackgroundColor #FFFDD0
+  BorderColor #A51D4A
+  ArrowColor #A51D4A
+}
+skinparam rectangle {
+  BackgroundColor #FFFDD0
+  BorderColor #A51D4A
+}
+' <<task>> boxes are white so they stand apart from the cream role boxes.
+skinparam rectangleBackgroundColor<<task>> #FFFFFF
+skinparam frame {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam activity {
+  BackgroundColor #FFFDD0
+  BorderColor #A51D4A
+  DiamondBackgroundColor #FFFDD0
+  DiamondBorderColor #A51D4A
+}
+skinparam class {
+  BackgroundColor #FFFDD0
+  BorderColor #A51D4A
+  ArrowColor #A51D4A
+}
+skinparam note {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}

@@ -1,0 +1,56 @@
+@startuml 02-permissions
+!include style.iuml
+' design.md 2.1: All permissions of the four roles.
+' Must match the permission table in design.md 2.1.
+' An arrow to a frame means the role may do everything inside it.
+' Longer arrows (---->) place the shared view frames in a separate column.
+title Permissions
+left to right direction
+hide stereotype
+
+rectangle Buyer
+rectangle Accountant
+rectangle "Head of Finance" as FinanceHead
+rectangle Auditor
+
+frame "Buyer tasks" as BuyerTasks {
+  rectangle "Create purchase order" <<task>>
+  rectangle "Attest invoice\n(own orders only)" <<task>>
+}
+frame "Accountant tasks" as AccountantTasks {
+  rectangle "Register supplier invoice" <<task>>
+  rectangle "Propose payment" <<task>>
+  rectangle "Post manual entry" <<task>>
+}
+frame "Head of Finance tasks" as FinanceHeadTasks {
+  rectangle "Approve payment" <<task>>
+}
+frame "Auditor tasks" as AuditorTasks {
+  rectangle "View audit log" <<task>>
+}
+frame "View: everyone" as ViewAll {
+  rectangle "View purchase orders" <<task>>
+  rectangle "View chart of accounts" <<task>>
+}
+frame "View: finance and audit" as ViewFinance {
+  rectangle "View journal entries" <<task>>
+  rectangle "Trial balance" <<task>>
+  rectangle "Income statement" <<task>>
+  rectangle "Balance sheet" <<task>>
+}
+
+' Own tasks
+Buyer --> BuyerTasks
+Accountant --> AccountantTasks
+FinanceHead --> FinanceHeadTasks
+Auditor --> AuditorTasks
+
+' Shared read-only rights
+Buyer ----> ViewAll
+Accountant ----> ViewAll
+FinanceHead ----> ViewAll
+Auditor ----> ViewAll
+Accountant ----> ViewFinance
+FinanceHead ----> ViewFinance
+Auditor ----> ViewFinance
+@enduml
