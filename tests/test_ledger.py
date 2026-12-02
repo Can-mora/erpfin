@@ -134,7 +134,15 @@ class TestPermissions(LedgerTestCase):
         self.add(DEPOSIT)
         for user in ("accountant", "finance_head", "auditor"):
             with self.subTest(user=user):
-                self.assertEqual(len(ledger.list_entries(self.conn, user)), 1)
+                [entry] = ledger.list_entries(self.conn, user)
+                self.assertEqual(entry["total"], 5000000)
+
+    def test_everyone_may_list_accounts(self):
+        for user in ("buyer", "accountant", "finance_head", "auditor"):
+            with self.subTest(user=user):
+                self.assertEqual(len(ledger.list_accounts(self.conn, user)), 10)
+        with self.assertRaises(PermissionDenied):
+            ledger.list_accounts(self.conn, "nobody")
 
     def test_missing_entry(self):
         with self.assertRaisesRegex(LedgerError, "No such entry"):

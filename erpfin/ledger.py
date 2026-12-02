@@ -74,9 +74,16 @@ def add_manual_entry(conn, user, date, description, lines) -> int:
     return post_entry(conn, user=user, date=date, description=description, lines=lines)
 
 
+def list_accounts(conn, user) -> list:
+    auth.require(conn, user, "account.view")
+    return conn.execute("SELECT code, name, type FROM accounts ORDER BY code").fetchall()
+
+
 def list_entries(conn, user) -> list:
     auth.require(conn, user, "entry.view")
-    return conn.execute("SELECT * FROM journal_entries ORDER BY entry_date, id").fetchall()
+    return conn.execute(
+        "SELECT e.*, (SELECT sum(debit) FROM journal_lines WHERE entry_id = e.id) AS total"
+        " FROM journal_entries e ORDER BY e.entry_date, e.id").fetchall()
 
 
 def get_entry(conn, user, entry_id):
