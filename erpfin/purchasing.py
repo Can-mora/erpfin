@@ -161,6 +161,11 @@ def approve_payment(conn, user, po_id, date=None) -> int:
     return entry_id
 
 
+def get_order(conn, user, po_id):
+    auth.require(conn, user, "po.view")
+    return _get_order(conn, po_id)
+
+
 def list_orders(conn, user, status=None) -> list:
     auth.require(conn, user, "po.view")
     if status is None:

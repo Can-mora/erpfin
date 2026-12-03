@@ -179,6 +179,16 @@ class TestListOrders(PurchasingTestCase):
         with self.assertRaisesRegex(PurchasingError, "Unknown status"):
             purchasing.list_orders(self.conn, "buyer", status="shipped")
 
+    def test_get_order(self):
+        po_id = self.create()
+        for user in ("buyer", "accountant", "finance_head", "auditor"):
+            with self.subTest(user=user):
+                self.assertEqual(purchasing.get_order(self.conn, user, po_id)["supplier"], "Staples")
+        with self.assertRaises(PermissionDenied):
+            purchasing.get_order(self.conn, "nobody", po_id)
+        with self.assertRaisesRegex(PurchasingError, "No such purchase order: 99"):
+            purchasing.get_order(self.conn, "buyer", 99)
+
 
 class TestRegisterInvoice(PurchasingTestCase):
     def test_invoice_is_saved(self):
