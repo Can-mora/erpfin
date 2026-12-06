@@ -101,6 +101,11 @@ class TestRejectedEntries(LedgerTestCase):
     def test_bool_amount(self):
         self.assertRejected([("1930", True, 0), ("2010", 0, True)], message="must be integers")
 
+    def test_amount_too_large(self):
+        too_big = 10**15 + 1
+        self.assertRejected([("1930", too_big, 0), ("2010", 0, too_big)],
+                            message="Account 1930: Amount too large")
+
     def test_bad_date_format(self):
         self.assertRejected(date="2025-1-2", message="YYYY-MM-DD")
 
@@ -186,8 +191,15 @@ class TestRandomEntries(LedgerTestCase):
             lines = []
             for _ in range(rng.randint(1, 4)):
                 amount = rng.randint(1, 10_000_000)
-                lines.append((rng.choice(codes), amount, 0))
-                lines.append((rng.choice(codes), 0, amount))
+                if rng.random() < 0.5:
+                    lines.append((rng.choice(codes), amount, 0))
+                    lines.append((rng.choice(codes), 0, amount))
+                else:
+                    # One debit split over several credits, e.g. 100 = 37 + 63.
+                    lines.append((rng.choice(codes), amount, 0))
+                    cuts = sorted(rng.sample(range(1, amount), min(2, amount - 1))) if amount > 2 else []
+                    parts = [b - a for a, b in zip([0] + cuts, cuts + [amount])]
+                    lines += [(rng.choice(codes), 0, part) for part in parts]
             rng.shuffle(lines)
             self.add(lines)
 

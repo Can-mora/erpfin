@@ -1,7 +1,7 @@
 from . import audit, auth, ledger
 from .db import transaction
 from .errors import ErpError, PurchasingError
-from .money import format_amount, parse_date, today
+from .money import check_size, format_amount, parse_date, today
 
 INVENTORY = "1460"
 BANK = "1930"
@@ -21,6 +21,10 @@ def _positive_ore(amount) -> int:
         raise PurchasingError("Amount must be an integer in ore (1 SEK = 100 ore)")
     if amount <= 0:
         raise PurchasingError("Amount must be greater than zero")
+    try:
+        check_size(amount)
+    except ErpError as err:
+        raise PurchasingError(str(err)) from None
     return amount
 
 
@@ -84,6 +88,9 @@ def register_invoice(conn, user, po_id, invoice_no, amount, date=None) -> None:
     with transaction(conn):
         po = _get_order(conn, po_id)
         _require_status(po, "ordered")
+        if invoice_date < po["order_date"]:
+            raise PurchasingError(
+                f"Invoice date {invoice_date} is before the order date {po['order_date']}")
         if amount != po["amount"]:
             raise PurchasingError(
                 f"Invoice amount {format_amount(amount)} does not match"
@@ -142,6 +149,9 @@ def approve_payment(conn, user, po_id, date=None) -> int:
     with transaction(conn):
         po = _get_order(conn, po_id)
         _require_status(po, "payment_proposed")
+        if payment_date < po["invoice_date"]:
+            raise PurchasingError(
+                f"Payment date {payment_date} is before the invoice date {po['invoice_date']}")
         entry_id = ledger.post_entry(
             conn,
             user=user,

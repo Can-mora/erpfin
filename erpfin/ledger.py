@@ -1,7 +1,7 @@
 from . import audit, auth
 from .db import transaction
 from .errors import ErpError, LedgerError
-from .money import format_amount, parse_date
+from .money import check_size, format_amount, parse_date
 
 # A line is (account_code, debit, credit), amounts in öre.
 # Exactly one of debit and credit is greater than zero.
@@ -23,6 +23,10 @@ def validate_lines(conn, lines) -> list:
             raise LedgerError(f"Account {code}: amounts cannot be negative")
         if (debit > 0) == (credit > 0):
             raise LedgerError(f"Account {code}: a line needs either a debit or a credit")
+        try:
+            check_size(debit + credit)
+        except ErpError as err:
+            raise LedgerError(f"Account {code}: {err}") from None
         checked.append((code, debit, credit))
     total_debit = sum(debit for _, debit, _ in checked)
     total_credit = sum(credit for _, _, credit in checked)

@@ -135,7 +135,9 @@ def transaction(conn: sqlite3.Connection):
     if conn.in_transaction:
         yield
         return
-    conn.execute("BEGIN")
+    # IMMEDIATE takes the write lock up front, so a status check and the update
+    # after it cannot interleave with another process working on the same order.
+    conn.execute("BEGIN IMMEDIATE")
     try:
         yield
     except BaseException:

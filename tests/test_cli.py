@@ -78,6 +78,13 @@ class TestAccounts(CliTestCase):
         self.assertIn("init", err)
         self.assertFalse(os.path.exists(self.db), "a failed command must not create the file")
 
+    def test_file_that_is_not_an_erpfin_database(self):
+        open(self.db, "w").close()  # an empty file, e.g. left over from a mistyped --db
+        err = self.fails("accounts", user="buyer")
+        self.assertIn("Error: database problem", err)
+        self.assertIn("no such table", err)
+        self.assertNotIn("Traceback", err)
+
 
 class TestManualEntries(CliTestCase):
     DEPOSIT = ("entry", "add", "--date", "2025-01-02", "--desc", "Owner deposit",
@@ -127,6 +134,11 @@ class TestManualEntries(CliTestCase):
         err = self.fails("entry", "add", "--desc", "x", "--debit", "1930=1.005",
                          "--credit", "2010=1.005", user="accountant")
         self.assertIn("more than 2 decimals", err)
+        huge = "99999999999999999999"
+        err = self.fails("entry", "add", "--desc", "x", "--debit", f"1930={huge}",
+                         "--credit", f"2010={huge}", user="accountant")
+        self.assertIn("Amount too large", err)
+        self.assertNotIn("Traceback", err)
 
     def test_description_is_required(self):
         self.fails("entry", "add", "--debit", "1930=1", "--credit", "2010=1",
@@ -234,6 +246,17 @@ class TestPurchaseToPay(CliTestCase):
         err = self.fails("po", "approve", "1", user="finance_head")
         self.assertIn("this step needs 'payment_proposed'", err)
 
+    def test_dates_must_follow_the_flow(self):
+        self.create()  # ordered 2025-01-05
+        self.assertIn("before the order date", self.fails(
+            "po", "invoice", "1", "--invoice-no", "F", "--amount", "10000", "--date", "2025-01-04",
+            user="accountant"))
+        self.invoice()  # invoiced 2025-01-10
+        self.ok("po", "attest", "1", user="buyer")
+        self.ok("po", "propose", "1", user="accountant")
+        self.assertIn("before the invoice date", self.fails(
+            "po", "approve", "1", "--date", "2025-01-09", user="finance_head"))
+
     def test_invoice_amount_must_match(self):
         self.create()
         err = self.fails("po", "invoice", "1", "--invoice-no", "F-1", "--amount", "9999",
@@ -252,6 +275,9 @@ class TestPurchaseToPay(CliTestCase):
     def test_bad_input(self):
         self.assertIn("Invalid amount", self.fails(
             "po", "create", "--supplier", "S", "--desc", "D", "--amount", "ten", user="buyer"))
+        self.assertIn("Amount too large", self.fails(
+            "po", "create", "--supplier", "S", "--desc", "D",
+            "--amount", "99999999999999999999", user="buyer"))
         self.assertIn("not an expense account", self.fails(
             "po", "create", "--supplier", "S", "--desc", "D", "--amount", "1",
             "--account", "1930", user="buyer"))

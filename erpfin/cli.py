@@ -1,5 +1,6 @@
 import argparse
 import os
+import sqlite3
 import sys
 
 from . import audit, db, ledger, purchasing, reports
@@ -92,7 +93,6 @@ def _print_order_line(po, message):
 
 
 def _print_posted(entry_id, debit_code, credit_code, amount):
-    # Shown from the order data: a buyer may attest but may not view entries.
     print(f"Posted entry {entry_id}: Dr {debit_code} {format_amount(amount)}"
           f" / Cr {credit_code} {format_amount(amount)}")
 
@@ -122,6 +122,8 @@ def cmd_po_attest(conn, args):
     entry_id = purchasing.attest(conn, user, args.po_id)
     po = purchasing.get_order(conn, user, args.po_id)
     _print_order_line(po, f"invoice {po['invoice_no']} attested")
+    # Built from the order, not read back with ledger.get_entry(): the buyer
+    # may attest but has no right to view journal entries.
     _print_posted(entry_id, po["account_code"], purchasing.PAYABLE, po["amount"])
 
 
@@ -339,7 +341,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--id", type=int, help="only records about this object number")
     p.set_defaults(func=cmd_audit)
 
-    p = sub.add_parser("demo", help="run the 10,000 SEK purchase example from start to finish")
+    p = sub.add_parser("demo", help="run the 10,000 SEK purchase example from start to finish"
+                                    " in memory (ignores --db)")
     p.add_argument("--keep", metavar="FILE",
                    help="save the demo data in this new database file (default: keep nothing)")
     p.set_defaults(func=cmd_demo)
@@ -373,6 +376,12 @@ def main(argv=None) -> int:
         args.func(conn, args)
     except ErpError as err:
         print(f"Error: {err}", file=sys.stderr)
+        return 1
+    except sqlite3.DatabaseError as err:
+        # E.g. an empty or foreign file passed with --db, or a locked database.
+        print(f"Error: database problem in '{path}': {err}."
+              " If this is not an erpfin database, run 'python -m erpfin init' on a new file.",
+              file=sys.stderr)
         return 1
     finally:
         conn.close()

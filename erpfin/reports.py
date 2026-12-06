@@ -40,6 +40,8 @@ def trial_balance(conn, user, as_of=None) -> dict:
     for r in _account_totals(conn, end=as_of):
         if r["debit"] == 0 and r["credit"] == 0:
             continue
+        # Shown on its raw side (debit minus credit), not the normal side used
+        # by the other reports: that is what a trial balance lists.
         net = r["debit"] - r["credit"]
         rows.append({"code": r["code"], "name": r["name"],
                      "debit": max(net, 0), "credit": max(-net, 0)})

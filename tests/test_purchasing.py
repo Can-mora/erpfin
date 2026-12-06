@@ -29,6 +29,7 @@ class PurchasingTestCase(unittest.TestCase):
 
     def create(self, user="buyer", supplier="Staples", description="Office supplies",
                amount=AMOUNT, **kwargs):
+        kwargs.setdefault("date", "2025-01-05")
         return purchasing.create_order(self.conn, user, supplier, description, amount, **kwargs)
 
     def invoice(self, po_id, user="accountant", invoice_no="F-1001", amount=AMOUNT, **kwargs):
@@ -86,7 +87,7 @@ class TestCreateOrder(PurchasingTestCase):
             "amount": AMOUNT, "account": "6110", "date": "2025-01-05"})
 
     def test_defaults_are_office_supplies_and_today(self):
-        po = self.order(self.create())
+        po = self.order(self.create(date=None))
         self.assertEqual(po["account_code"], "6110")
         self.assertEqual(po["order_date"], today())
 
@@ -126,6 +127,9 @@ class TestRejectedOrders(PurchasingTestCase):
 
     def test_bool_amount(self):
         self.assertRejected("must be an integer", amount=True)
+
+    def test_amount_too_large(self):
+        self.assertRejected("Amount too large", amount=10**15 + 1)
 
     def test_empty_supplier(self):
         self.assertRejected("Supplier is required", supplier="  ")
@@ -249,6 +253,16 @@ class TestRejectedInvoices(PurchasingTestCase):
         po_id = self.invoiced_order()
         self.assertRejected(po_id, "'invoiced'; this step needs 'ordered'", invoice_no="F-2")
 
+    def test_invoice_before_order_date(self):
+        self.assertRejected(self.create(date="2025-01-05"),
+                            "Invoice date 2025-01-04 is before the order date 2025-01-05",
+                            date="2025-01-04")
+
+    def test_invoice_on_order_date_is_allowed(self):
+        po_id = self.create(date="2025-01-05")
+        self.invoice(po_id, date="2025-01-05")
+        self.assertEqual(self.order(po_id)["status"], "invoiced")
+
     def test_only_accountant_may_register(self):
         po_id = self.create()
         for user in ("buyer", "finance_head", "auditor", "nobody"):
@@ -336,6 +350,18 @@ class TestRejectedAttest(PurchasingTestCase):
         with mock.patch.object(audit, "record", side_effect=fail_on_attest):
             self.assertRejected(po_id, "disk full", error=RuntimeError)
 
+    def test_failure_inside_posting_leaves_nothing_behind(self):
+        po_id = self.invoiced_order()
+        real_record = audit.record
+
+        def fail_on_entry(conn, user, action, *args):
+            if action == "entry.create":
+                raise RuntimeError("disk full")
+            real_record(conn, user, action, *args)
+
+        with mock.patch.object(audit, "record", side_effect=fail_on_entry):
+            self.assertRejected(po_id, "disk full", error=RuntimeError)
+
 
 class TestProposePayment(PurchasingTestCase):
     def test_propose_updates_status_only(self):
@@ -406,6 +432,20 @@ class TestApprovePayment(PurchasingTestCase):
             purchasing.approve_payment(self.conn, "finance_head", po_id, date="2025-13-01")
         self.assertEqual(self.order(po_id)["status"], "payment_proposed")
 
+    def test_payment_before_invoice_date(self):
+        po_id = self.proposed_order()  # invoice dated 2025-01-10
+        before = self.row_counts()
+        with self.assertRaisesRegex(PurchasingError,
+                                    "Payment date 2025-01-09 is before the invoice date 2025-01-10"):
+            purchasing.approve_payment(self.conn, "finance_head", po_id, date="2025-01-09")
+        self.assertEqual(self.row_counts(), before)
+        self.assertEqual(self.order(po_id)["status"], "payment_proposed")
+
+    def test_payment_on_invoice_date_is_allowed(self):
+        po_id = self.proposed_order()
+        purchasing.approve_payment(self.conn, "finance_head", po_id, date="2025-01-10")
+        self.assertEqual(self.order(po_id)["status"], "paid")
+
     def test_only_head_of_finance_may_approve(self):
         po_id = self.proposed_order()
         for user in ("buyer", "accountant", "auditor", "nobody"):
@@ -425,6 +465,21 @@ class TestApprovePayment(PurchasingTestCase):
             real_record(conn, user, action, *args)
 
         with mock.patch.object(audit, "record", side_effect=fail_on_approve):
+            with self.assertRaisesRegex(RuntimeError, "disk full"):
+                purchasing.approve_payment(self.conn, "finance_head", po_id)
+        self.assertEqual((self.row_counts(), dict(self.order(po_id))), before)
+
+    def test_failure_inside_posting_leaves_nothing_behind(self):
+        po_id = self.proposed_order()
+        before = (self.row_counts(), dict(self.order(po_id)))
+        real_record = audit.record
+
+        def fail_on_entry(conn, user, action, *args):
+            if action == "entry.create":
+                raise RuntimeError("disk full")
+            real_record(conn, user, action, *args)
+
+        with mock.patch.object(audit, "record", side_effect=fail_on_entry):
             with self.assertRaisesRegex(RuntimeError, "disk full"):
                 purchasing.approve_payment(self.conn, "finance_head", po_id)
         self.assertEqual((self.row_counts(), dict(self.order(po_id))), before)
