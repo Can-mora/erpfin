@@ -1,7 +1,5 @@
 # Automating the Purchase-to-Pay Process: a Small ERP Finance Module
 
-*Project overview. Draft: report screenshots will be added once the software is finished.*
-
 ## The problem
 
 In many small companies, buying something leaves a trail in three different places. The purchase order is in an e-mail, the supplier's invoice is on paper, and the payment is in the online bank. At the end of the month an accountant collects all three and types them into the books by hand.
@@ -38,13 +36,94 @@ A company buys office supplies for **10,000 SEK**.
 
 Nobody had to type an accounting entry. Each person only recorded what actually happened in their part of the process.
 
+## What the system shows
+
+The output below comes from the program itself (`python -m erpfin demo`), with the example above preceded by the owner depositing 50,000 SEK in the company's bank account.
+
+When the buyer attests the invoice, the system books the cost and the debt by itself:
+
+```
+> python -m erpfin --user buyer po attest 1
+PO 1 invoice F-1001 attested. Status: attested
+Posted entry 2: Dr 6110 10,000.00 / Cr 2440 10,000.00
+```
+
+*Dr 6110 Office supplies* records the cost; *Cr 2440 Accounts payable* records what is owed to the supplier.
+
+**Balance sheet** after the payment: the bank holds 40,000 SEK, nothing is owed to the supplier, and the 10,000 SEK cost appears as the period's result. Assets equal liabilities plus equity.
+
+```
+Balance sheet as of today (all entries)
+
+Account  Name                                 Amount
+-------  -------------------------------  ----------
+         Assets
+1930     Bank                              40,000.00
+         Total assets                      40,000.00
+
+         Liabilities
+         Total liabilities                      0.00
+
+         Equity
+2010     Owner's equity                    50,000.00
+         Current result (not yet closed)  -10,000.00
+         Total equity                      40,000.00
+
+         Total liabilities and equity      40,000.00
+
+Balanced: yes
+```
+
+**Income statement:** no sales yet, so the office supplies make a loss of 10,000 SEK.
+
+```
+Income statement beginning to today
+
+Account  Name                 Amount
+-------  ---------------  ----------
+         Revenue
+         Total revenue          0.00
+
+         Expenses
+6110     Office supplies   10,000.00
+         Total expenses    10,000.00
+
+         Result           -10,000.00
+```
+
+**Trial balance:** the balance of every account used. Total debits equal total credits, which proves every entry was balanced. Accounts payable is listed with a zero balance: it was used for the debt and cleared by the payment.
+
+```
+Trial balance as of today (all entries)
+
+Account  Name                  Debit     Credit
+-------  ----------------  ---------  ---------
+1930     Bank              40,000.00
+2010     Owner's equity               50,000.00
+2440     Accounts payable
+6110     Office supplies   10,000.00
+         Total             50,000.00  50,000.00
+
+Balanced: yes
+```
+
+The system also refuses actions that break the rules, and saves nothing when it does:
+
+```
+> python -m erpfin --user buyer po approve 1
+Error: Role 'buyer' may not do 'po.approve'
+
+> python -m erpfin --user accountant entry add --desc "Oops" --debit 1930=100 --credit 2010=90
+Error: Entry is unbalanced: debit 100.00 != credit 90.00 (difference 10.00)
+```
+
 ## Business principles in the design
 
 **Accrual accounting.** The cost is recorded when the invoice is confirmed, not when the money leaves the bank. This shows the company's real financial position at any moment, including what it owes.
 
 **Internal control and segregation of duties.** Every purchase passes through three people. The *buyer* orders and confirms the invoice, the *accountant* registers the invoice and prepares the payment, and the *head of finance* approves the payment. The *auditor* can look at everything but change nothing. No single person can order something and pay for it.
 
-**Invoice approval (attest).** As in most Swedish companies, the person who ordered must confirm each invoice before it is paid. Only the buyer who created the order can attest its invoice. The system also checks the invoice amount against the order automatically.
+**Invoice approval (attest).** As in most Swedish companies, the person who ordered must confirm each invoice before it is paid. Only the buyer who created the order can attest its invoice. The system also checks automatically that the invoice amount matches the order, and that the invoice and the payment are not dated before the step they follow.
 
 **Audit trail.** Every action is logged with who did it and when. Saved records cannot be changed or deleted. This follows the spirit of the Swedish Bookkeeping Act (Bokföringslagen), which requires that accounting records are permanent and traceable.
 
