@@ -27,7 +27,7 @@ On macOS and Linux the command may be `python3` instead of `python`.
 
 ## Step by step
 
-Run every command from the project folder. The data is kept in `erpfin.db` in that folder; delete the file to start again.
+Run every command from the project folder (the one with `README.md`). The data is kept in `erpfin.db` in that folder; delete the file to start again.
 
 **1. Create the database** with the chart of accounts and one user per role:
 
