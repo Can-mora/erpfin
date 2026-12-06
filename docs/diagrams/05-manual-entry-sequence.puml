@@ -20,23 +20,21 @@ end note
 
 alt user is not an accountant
   Ledger --> CLI : raise PermissionDenied
-else date is not YYYY-MM-DD, or description is empty
-  Ledger --> CLI : raise LedgerError("invalid date or missing description")
-else fewer than 2 lines
-  Ledger --> CLI : raise LedgerError("too few lines")
-else a line uses an unknown account
-  Ledger --> CLI : raise LedgerError("unknown account")
-else a line has both or neither side,\namount <= 0, or more than 2 decimals
-  Ledger --> CLI : raise LedgerError("invalid line")
-else sum(debit) != sum(credit)
-  Ledger --> CLI : raise LedgerError("unbalanced", shows both totals)
-else all checks pass
-  Ledger -> DB : BEGIN
-  Ledger -> DB : INSERT INTO journal_entries ...\nINSERT INTO journal_lines ...
-  Ledger -> DB : INSERT INTO audit_log ...
-  Ledger -> DB : COMMIT
-  Ledger --> CLI : return entry_id
+else date is not a real YYYY-MM-DD date, or description is empty
+  Ledger --> CLI : raise LedgerError
+else date and description are valid
+  Ledger -> DB : BEGIN IMMEDIATE
+  Ledger -> Ledger : validate_lines(conn, lines)
+  alt fewer than 2 lines; unknown account;\nboth or neither side; amount <= 0;\namount over 10 trillion SEK;\nor sum(debit) != sum(credit)
+    Ledger -> DB : ROLLBACK
+    Ledger --> CLI : raise LedgerError (unbalanced: shows both totals)
+  else all checks pass
+    Ledger -> DB : INSERT INTO journal_entries ...\nINSERT INTO journal_lines ...
+    Ledger -> DB : INSERT INTO audit_log ...
+    Ledger -> DB : COMMIT
+    Ledger --> CLI : return entry_id
+  end
 end
 
-CLI --> Accountant : print the entry, or the error message with exit code 1
+CLI --> Accountant : print the entry, or "Error: ..." with exit code 1
 @enduml

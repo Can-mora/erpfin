@@ -16,7 +16,7 @@ database "SQLite" as DB
 Buyer -> CLI : python -m erpfin ~--user buyer po attest 1
 CLI -> Purchasing : attest(conn, user="buyer", po_id=1)
 Purchasing -> Purchasing : auth.require(conn, user, "po.attest")
-Purchasing -> DB : BEGIN
+Purchasing -> DB : BEGIN IMMEDIATE
 Purchasing -> DB : SELECT * FROM purchase_orders WHERE id = 1
 alt order missing, status != "invoiced",\nor user != created_by
   Purchasing -> DB : ROLLBACK
