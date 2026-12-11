@@ -142,7 +142,3 @@ This is a demonstration, not a complete accounting system. Natural next steps wo
 - **Sales process (Order-to-Cash):** customer invoices and incoming payments, using the same bookkeeping engine.
 - **Corrections:** reversing a wrong booking with a new opposite booking, as accounting rules require.
 - **A graphical interface** for non-technical users.
-
-## What I learned
-
-*To be written by the applicant after development.*
